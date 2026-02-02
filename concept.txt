@@ -1,0 +1,91 @@
+JDBC 一套API Java DataBase Connectivity
+    本质是sun公司定义的接口，让各个数据库厂商实现这套接口，这些厂商实现的实现类，就是驱动，体现为jar包
+    使用JDBC的好处在于Java代码不需要针对不同数据库分别开发，可随时替换底层数据库
+
+
+
+API详解
+    DriverManager --- 注册驱动 获取数据库连接
+        注册驱动
+            利用静态方法registerDriver(Driver driver)
+            但我们在注册的时候并没有使用该方法，而是Class.forname("com.mysql.jdbc.Driver")
+            观察源码可以发现，mysql在实现的Driver类中存在静态代码块，调用registerDriver
+        获取连接
+            static Connection getConnection(String url, String user, String password)
+            url --- 连接路径
+                语法 --- jdbc:mysql://ip地址:端口号/数据库名称?参数键值对1&参数键值对2...
+                如果连接的是本机mysql且端口是默认的3306，则可以简化为
+                    jdbc:mysql:///数据库名
+                配置useSLL=false参数（在url后加），禁用安全连接方式，解决警告提示
+    Connection数据库连接对象 --- 获取执行SQL的对象 管理事务
+        获取执行SQL的对象
+            普通执行SQL对象
+                Statement createStatement()
+            预编译SQL的执行SQL对象：防止SQL注入
+                PreparedStatement prepareStatement(sql)
+            执行存储过程的对象
+                CallableStatement prepareCall(sql)
+        事务管理
+            Connection接口中定义三个方法
+                setAutoCommit(boolean autoCommit) true为自动提交，false为手动提交
+                commit() 提交
+                rollback() 回滚
+    Statement --- 执行SQL语句
+        int executeUpdate(sql) 执行DML，DDL，返回受影响的行数，DDL执行成功后，成功也可能返回0
+        ResultSet executeQuery(sql) 执行DQL语句 返回ResultSet结果集
+    ResultSet 结果集对象 --- 封装了DQL查询语句的结果
+        结果集存储内容就是查询出来的表，表中存在游标，默认指向第一行数据的上一行，所以要先移动游标
+        获取查询结果
+            boolean next() 1 将光标从当前位置向前移动一行 2 判断当前行是否为有效行 
+                返回值 true 有效行，有数据 false 无效行，无数据
+            xxx getXxx(参数) 获取数据 如int getInt
+            参数 Int --- 列的编号，从1开始
+                String --- 列的名称
+    PreparedStatement --- 预编译SQL并执行，预防SQL注入
+        SQL注入 --- 通过操作输入来修改事先定义好的SQL语句，用以达到执行代码对服务器进行攻击的方法
+        获取PreparedStatement对象
+            SQL语句中的参数值，使用?占位符替代
+            String sql = "select * from user where username=? and password=?";
+            通过Connection对象获取，并传入对应的sql语句
+            PreparedStatement pstmt = conn.prepareStatement(sql);
+        设置参数值
+            PreparedStatement对象：setXxx(参数1, 参数2) --- 给?赋值
+                Xxx 数据类型 如setInt(参数1,参数2)
+                参数：参数1 --- ?的位置编号，从1开始 参数2 --- ?的值
+        执行SQL
+            executeUpdate(); / executeQuery(); 不需要再传递sql
+        解决SQL的方法就是将输入的转义字符都转义一下
+
+        原理
+            好处 1 预编译SQL，性能更高 2 防止SQL注入，将敏感字符进行转义
+            预编译
+                SQL语句发送到mysql后，需要经历检查SQL语法，编译SQL，执行SQL的过程
+                检查编译过程很耗时
+                PreparedStatement让同模版的SQL语句只进行一次检查编译过程，提高效率
+
+                预编译开启
+                    添加键值对useServerPrepStmts=true
+数据库连接池 --- 一个集合，存储很多数据库连接
+    简介
+        一个容器，负责分配，管理数据库连接
+        允许应用程序重复使用一个现有的数据库连接，而不是重新建立一个
+        释放空闲时间超过最大空闲时间的数据库连接，来避免因为没有释放数据库连接而造成的数据库连接遗漏
+        好处 1 资源重用 2 提升系统响应速度 3 避免数据库连接遗漏
+
+    实现
+        标准接口 --- DataSource
+            SUN提供的数据库连接池标准接口，由第三方组织实现 
+            功能，获取连接
+                Connection getConnection()
+        常见数据库连接池
+            DBCP
+            C3P0
+            Druid
+        Druid（德鲁伊） 阿里巴巴开源的数据库连接池项目
+            使用步骤
+                1 导入jar包
+                2 定义配置文件
+                3 加载配置文件
+                4 获取数据库连接池对象
+                5 获取连接
+
